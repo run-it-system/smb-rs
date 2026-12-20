@@ -4,6 +4,7 @@ use crate::Error;
 use crate::connection::AuthMethodsConfig;
 use crate::connection::connection_info::ConnectionInfo;
 use maybe_async::maybe_async;
+use secrecy::ExposeSecret;
 use sspi::{
     AcquireCredentialsHandleResult, AuthIdentity, BufferType, ClientRequestFlags, CredentialUse,
     DataRepresentation, InitializeSecurityContextResult, Negotiate, SecurityBuffer, Sspi,
@@ -80,7 +81,7 @@ impl Authenticator {
     /// (`Session.FullSessionKey` in [MS-SMB2] 3.2.5.3.1).
     pub fn full_session_key(&self) -> crate::Result<Vec<u8>> {
         let key_info = self.ssp.query_context_session_key()?;
-        Ok(key_info.session_key.as_ref().to_vec())
+        Ok(key_info.session_key.expose_secret().to_vec())
     }
 
     pub fn session_key(&self) -> crate::Result<[u8; 16]> {
@@ -88,7 +89,7 @@ impl Authenticator {
         let key_info = self.ssp.query_context_session_key()?;
         key_info
             .session_key
-            .as_ref()
+            .expose_secret()
             .first_chunk::<16>()
             .copied()
             .ok_or_else(|| Error::InvalidState("SSPI session key is shorter than 16 bytes.".into()))
